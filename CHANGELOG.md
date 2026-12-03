@@ -4,6 +4,13 @@ All notable changes to avocado-bsp-recomputer-mini-j501x are documented in this 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Ship `tegra234-dcb-p3701-0000-hdmi.dtbo`, which `CARRIER_FV_DCE_OVERLAY` already named. The
+  feed publishes only the p3767 overlay, so the flash failed in `fdtoverlay` without it.
+  `dtb/build-dtb.sh` builds it from Seeed's source and checks that it applies to the DTB.
+
 ## [0.1.0]
 
 ### Added

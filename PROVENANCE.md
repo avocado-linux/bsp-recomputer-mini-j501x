@@ -275,6 +275,14 @@ gh api -H 'Accept: application/vnd.github.raw' 'repos/Seeed-Studio/Linux_for_Teg
 R39.2.0 build described in "DTB port to R39.2.0" below; `dtb/build-dtb.sh` pins
 the R39.2.0 inputs.
 
+`stone/carrier-bsp/tegra234-dcb-p3701-0000-hdmi.dtbo` is built by the same script from
+Seeed's `source/hardware/nvidia/t23x/nv-public/overlay/tegra234-dcb-p3701-0000-hdmi.dts`
+(git blob `93df9606c797431eaa3ddc49cc5690fa041b87e1` at the pinned Seeed commit), and the
+script checks that it applies to the DTB with `fdtoverlay`. The flash passes it to the DCE
+firmware (`CARRIER_FV_DCE_OVERLAY`); without the file, tegraflash signing stops in
+`fdtoverlay`. sha256 `c5e92426148f9b69ad3dfdf8e501002074f958c101cb41c1d1740a75e2a19f1c`,
+validated by flashing a J5012 (2026-12-02).
+
 ## DTB port to R39.2.0
 
 `dtb/build-dtb.sh` was ported from the R36.5.2 script. Every input it fetches is
