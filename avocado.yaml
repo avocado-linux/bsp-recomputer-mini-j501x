@@ -4,7 +4,7 @@ supported_targets:
 
 extensions:
   avocado-bsp-recomputer-mini-j501x:
-    version: 0.1.0
+    version: 0.1.1
     release: r0
     summary: Board support for the Seeed reComputer Mini J5012 on JetPack 7.2 (L4T R39.2.0), carrier extension on jetson-agx-orin
     description: |
