@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
 # devtool-debt: one committed DTB per L4T release. Ceiling: the 2026 feed's L4T 39.2.x device-tree ABI. Upgrade trigger: this board is needed on the 2026 feed, or Seeed changes its J501 DTS - then build it in the Yocto device-tree recipe instead.
 #
-# Reproducible build of the reComputer Mini J5012 kernel DTB.
+# Reproducible build of the reComputer Mini J5012 kernel DTB and its HDMI display overlay.
 #
-#   build-dtb.sh            fetch, verify, build, write the DTB into stone/carrier-bsp/
-#   build-dtb.sh --verify   fetch, verify, rebuild, compare the sha256 with the committed DTB
+#   build-dtb.sh            fetch, verify, build, write the DTB and the overlay into stone/carrier-bsp/
+#   build-dtb.sh --verify   fetch, verify, rebuild, compare the sha256 of both with the committed files
 #
 # Pinned inputs (values and the commands that produced them: ../PROVENANCE.md):
-#   - Seeed Linux_for_Tegra commit df17ed28... (commit and each fetched file's git blob sha)
+#   - Seeed Linux_for_Tegra commit df17ed28... (commit and each fetched file's git blob sha), for the
+#     board DTS and for the HDMI display overlay DTS (tegra234-dcb-p3701-0000-hdmi.dts)
 #   - NVIDIA public_sources.tbz2 (L4T 39.2.0) and its member kernel_oot_modules_src.tbz2
 #   - kernel_src.tbz2, another member of public_sources.tbz2, only for the kernel's
 #     dt-bindings headers (Seeed's DTS includes dt-bindings/net/ti-dp83867.h)
-# Any mismatch exits non-zero and leaves the committed DTB untouched.
+# Any mismatch exits non-zero and leaves the committed files untouched. The overlay is also applied
+# to the rebuilt DTB with fdtoverlay, because the flash does the same and a file that does not apply
+# fails only at signing time.
 #
-# --verify compares against the committed file and is expected to fail on a dtc other than the
+# --verify compares against the committed files and is expected to fail on a dtc other than the
 # one pinned here (DTC v1.8.1), because dtc output differs across versions.
 #
 # Environment overrides (all optional):
@@ -21,6 +24,7 @@
 #                          (default: ${XDG_CACHE_HOME:-$HOME/.cache}/avocado-os/recomputer-mini-j5012-dtb)
 #   J5012_DTB_WORK_PARENT  directory the scratch dir is created in (default: ${TMPDIR:-/tmp})
 #   COMMITTED_DTB          DTB path to write, or to compare against in --verify
+#   SHIPPED_DCB            HDMI overlay path to write, or to compare against in --verify
 #
 # The cpp and dtc invocation mirrors what the nvidia-kernel-oot-dtb recipe drives at
 # vendor-meta-tegra 727633deca9b72643112d1aebadafb736dad60c0 (classes-recipe/
@@ -47,6 +51,13 @@ KSRC_BINDINGS="kernel/kernel-noble/include/dt-bindings"
 
 DTS_NAME="tegra234-j501x-0000+p3701-0005-recomputer-mini"
 
+# The HDMI display configuration overlay the flash passes to the DCE firmware
+# (CARRIER_FV_DCE_OVERLAY in carrier.env). The feed ships only the p3767 one, so the flash fails
+# without this file. NVIDIA's public_sources archive has the p3767 DTS but not this one; Seeed's
+# tree carries it at the commit pinned above, self-contained (NVIDIA's display blob, GPL-2.0-only).
+DCB_NAME="tegra234-dcb-p3701-0000-hdmi"
+DCB_BLOB_SHA="93df9606c797431eaa3ddc49cc5690fa041b87e1"
+
 # Seeed files overlaid onto NVIDIA's hardware/nvidia/t23x/nv-public: the include closure of
 # the DTS that Seeed carries. Format: <git blob sha>  <path under nv-public>
 SEEED_FILES="ca325af7ef26132460504d59aa1b031f7f6eddd3  nv-platform/tegra234-j501x-0000+p3701-0000-recomputer-mini.dts
@@ -57,6 +68,7 @@ b4013dab7f6cd34b948cf162eea677990bce5d72  tegra234-j501x-0000+p3701-0000.dts"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EXT_DIR="$(dirname "$SCRIPT_DIR")"
 COMMITTED_DTB="${COMMITTED_DTB:-$EXT_DIR/stone/carrier-bsp/$DTS_NAME.dtb}"
+SHIPPED_DCB="${SHIPPED_DCB:-$EXT_DIR/stone/carrier-bsp/$DCB_NAME.dtbo}"
 CACHE_DIR="${J5012_DTB_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/avocado-os/recomputer-mini-j5012-dtb}"
 WORK_PARENT="${J5012_DTB_WORK_PARENT:-${TMPDIR:-/tmp}}"
 
@@ -85,7 +97,7 @@ blob_sha() {
   } | sha1sum | cut -d' ' -f1
 }
 
-for tool in cpp dtc sha256sum sha1sum curl gh tar; do
+for tool in cpp dtc fdtoverlay sha256sum sha1sum curl gh tar; do
   command -v "$tool" >/dev/null || die "required tool missing: $tool"
 done
 
@@ -119,6 +131,15 @@ while read -r want path; do
   [ "$have" = "$want" ] || die "Seeed file $path blob sha is $have, pinned $want"
 done <<<"$SEEED_FILES"
 echo "build-dtb: Seeed commit and 4 files verified"
+
+DCB_DIR="$WORK/dcb"
+mkdir -p "$DCB_DIR"
+gh api -H 'Accept: application/vnd.github.raw' \
+  "repos/$SEEED_REPO/contents/$SEEED_BASE/overlay/$DCB_NAME.dts?ref=$SEEED_COMMIT" >"$DCB_DIR/$DCB_NAME.dts" \
+  || die "cannot fetch Seeed file overlay/$DCB_NAME.dts"
+have="$(blob_sha "$DCB_DIR/$DCB_NAME.dts")"
+[ "$have" = "$DCB_BLOB_SHA" ] || die "Seeed file overlay/$DCB_NAME.dts blob sha is $have, pinned $DCB_BLOB_SHA"
+echo "build-dtb: Seeed HDMI display overlay DTS verified"
 
 # 2. NVIDIA archives ----------------------------------------------------------------
 OUTER="$CACHE_DIR/public_sources-$OUTER_SHA256.tbz2"
@@ -199,6 +220,21 @@ dtc -o "$OUT" -b 0 "${DTC_I[@]}" "${DTC_FLAGS[@]}" "$PRE" || die "dtc failed on 
 built="$(sha256_of "$OUT")"
 echo "build-dtb: built $DTS_NAME.dtb sha256=$built"
 
+# 4b. HDMI display configuration overlay ------------------------------------------------
+# Compiled from the verified Seeed source with the include path of the board DTB.
+DCB_DTS="$DCB_DIR/$DCB_NAME.dts"
+DCB_PRE="$WORK/$DCB_NAME.dts.pre"
+DCB_OUT="$WORK/$DCB_NAME.dtbo"
+cpp "${CPP_FLAGS[@]}" -x assembler-with-cpp -o "$DCB_PRE" "$DCB_DTS" || die "cpp failed on $DCB_NAME.dts"
+dtc -o "$DCB_OUT" -b 0 "-i$(dirname "$DCB_DTS")" "${DTC_I[@]}" "${DTC_FLAGS[@]}" "$DCB_PRE" \
+  || die "dtc failed on $DCB_NAME.dts"
+# The flash applies this overlay to the kernel DTB with fdtoverlay (tegraflash.py), so a file that
+# does not apply to the shipped DTB would fail at signing time on a board. Check it here.
+fdtoverlay -i "$OUT" -o "$WORK/$DCB_NAME.applied.dtb" "$DCB_OUT" \
+  || die "$DCB_NAME.dtbo does not apply to the DTB with fdtoverlay"
+dcb_built="$(sha256_of "$DCB_OUT")"
+echo "build-dtb: built $DCB_NAME.dtbo sha256=$dcb_built and applied it to the DTB"
+
 # 5. Write or compare ---------------------------------------------------------------
 if [ "$MODE" = "verify" ]; then
   [ -f "$COMMITTED_DTB" ] || die "no committed DTB at $COMMITTED_DTB"
@@ -206,10 +242,19 @@ if [ "$MODE" = "verify" ]; then
   if [ "$have" != "$built" ]; then
     die "rebuilt sha256 $built differs from committed $have ($COMMITTED_DTB)"
   fi
-  echo "build-dtb: VERIFIED committed DTB matches rebuild ($built)"
+  [ -f "$SHIPPED_DCB" ] || die "no shipped overlay at $SHIPPED_DCB"
+  have="$(sha256_of "$SHIPPED_DCB")"
+  if [ "$have" != "$dcb_built" ]; then
+    die "rebuilt overlay sha256 $dcb_built differs from shipped $have ($SHIPPED_DCB)"
+  fi
+  echo "build-dtb: VERIFIED committed DTB ($built) and overlay ($dcb_built) match the rebuild"
 else
-  mkdir -p "$(dirname "$COMMITTED_DTB")"
-  cp "$OUT" "$COMMITTED_DTB.part.$$"
-  mv "$COMMITTED_DTB.part.$$" "$COMMITTED_DTB"
-  echo "build-dtb: wrote $COMMITTED_DTB"
+  for pair in "$OUT:$COMMITTED_DTB" "$DCB_OUT:$SHIPPED_DCB"; do
+    src="${pair%%:*}"
+    dst="${pair#*:}"
+    mkdir -p "$(dirname "$dst")"
+    cp "$src" "$dst.part.$$"
+    mv "$dst.part.$$" "$dst"
+    echo "build-dtb: wrote $dst"
+  done
 fi
