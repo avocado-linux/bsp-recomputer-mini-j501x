@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Ship `tegra234-dcb-p3701-0000-hdmi.dtbo`, which `CARRIER_FV_DCE_OVERLAY` already named. The
   feed publishes only the p3767 overlay, so the flash failed in `fdtoverlay` without it.
   `dtb/build-dtb.sh` builds it from Seeed's source and checks that it applies to the DTB.
+- Keep UEFI from resetting the camera device tree. The BSP's devkit dynamic overlay carries six
+  unconditional `fragment-camera*` fragments that cut `tegra-capture-vi` and `nvcsi` to 2 channels
+  on this carrier. A copy without them shadows the BSP's, and `CARRIER_FV_PLUGIN_MANAGER_OVERLAYS`
+  drops the four devkit camera overlays. `dtb/stage-boot-overlays.sh` builds and verifies both.
 
 ## [0.1.0]
 
