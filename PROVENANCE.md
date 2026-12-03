@@ -277,25 +277,13 @@ the R39.2.0 inputs.
 
 `stone/carrier-bsp/tegra234-dcb-p3701-0000-hdmi.dtbo` is built by the same script from
 Seeed's `source/hardware/nvidia/t23x/nv-public/overlay/tegra234-dcb-p3701-0000-hdmi.dts`
-(git blob `93df9606c797431eaa3ddc49cc5690fa041b87e1` at the pinned Seeed commit), and the
-script checks that it applies to the DTB with `fdtoverlay`. The flash passes it to the DCE
-firmware (`CARRIER_FV_DCE_OVERLAY`); without the file, tegraflash signing stops in
-`fdtoverlay`. sha256 `c5e92426148f9b69ad3dfdf8e501002074f958c101cb41c1d1740a75e2a19f1c`,
-validated by flashing a J5012 (2026-12-02).
-
-`stone/carrier-bsp/tegra234-p3737-0000+p3701-0000-dynamic.dtbo` is built by
-`dtb/stage-boot-overlays.sh` from the BSP's overlay of the same name (sha256
-`7ae32202346c2e16032f6478354e84a04b6081af5df75841c7c5021647d87ce8`, feed snapshot 740, L4T
-39.2.1) with its six `fragment-camera*` fragments removed, and shadows the BSP's file. The
-script refuses a BSP whose overlay hash differs, replays the boot chain with `fdtoverlay` on the
-shipped DTB, and checks that the stock chain breaks the camera tree and the trimmed one does not.
-`CARRIER_FV_PLUGIN_MANAGER_OVERLAYS` in the carrier file is the matching trimmed list. sha256
-`b470b4cf3d060640cb600e4eb3599aa4f907b898a83f5ec269fc9b01822c5bce`, validated on a J5012 with a
-ZED X Mini (24 channels, camera devices present). Re-check:
-
-```bash
-bash dtb/stage-boot-overlays.sh --bsp <tegraflash-bsp dir> --verify
-```
+(git blob `93df9606c797431eaa3ddc49cc5690fa041b87e1` at the pinned Seeed commit; license
+`GPL-2.0-only`, copyright NVIDIA, per the file's SPDX header), and the script checks that it
+applies to the DTB with `fdtoverlay`. The flash passes it to the DCE firmware
+(`CARRIER_FV_DCE_OVERLAY`); without the file, tegraflash signing stops in `fdtoverlay`. License
+of the compiled file: `GPL-2.0-only`. sha256
+`c5e92426148f9b69ad3dfdf8e501002074f958c101cb41c1d1740a75e2a19f1c`, validated by flashing a
+J5012 (2026-12-02).
 
 ## DTB port to R39.2.0
 

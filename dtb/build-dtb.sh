@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
 # devtool-debt: one committed DTB per L4T release. Ceiling: the 2026 feed's L4T 39.2.x device-tree ABI. Upgrade trigger: this board is needed on the 2026 feed, or Seeed changes its J501 DTS - then build it in the Yocto device-tree recipe instead.
 #
-# Reproducible build of the reComputer Mini J5012 kernel DTB.
+# Reproducible build of the reComputer Mini J5012 kernel DTB and its HDMI display overlay.
 #
-#   build-dtb.sh            fetch, verify, build, write the DTB into stone/carrier-bsp/
-#   build-dtb.sh --verify   fetch, verify, rebuild, compare the sha256 with the committed DTB
+#   build-dtb.sh            fetch, verify, build, write the DTB and the overlay into stone/carrier-bsp/
+#   build-dtb.sh --verify   fetch, verify, rebuild, compare the sha256 of both with the committed files
 #
 # Pinned inputs (values and the commands that produced them: ../PROVENANCE.md):
-#   - Seeed Linux_for_Tegra commit df17ed28... (commit and each fetched file's git blob sha)
+#   - Seeed Linux_for_Tegra commit df17ed28... (commit and each fetched file's git blob sha), for the
+#     board DTS and for the HDMI display overlay DTS (tegra234-dcb-p3701-0000-hdmi.dts)
 #   - NVIDIA public_sources.tbz2 (L4T 39.2.0) and its member kernel_oot_modules_src.tbz2
 #   - kernel_src.tbz2, another member of public_sources.tbz2, only for the kernel's
 #     dt-bindings headers (Seeed's DTS includes dt-bindings/net/ti-dp83867.h)
-# Any mismatch exits non-zero and leaves the committed DTB untouched.
+# Any mismatch exits non-zero and leaves the committed files untouched. The overlay is also applied
+# to the rebuilt DTB with fdtoverlay, because the flash does the same and a file that does not apply
+# fails only at signing time.
 #
-# --verify compares against the committed file and is expected to fail on a dtc other than the
+# --verify compares against the committed files and is expected to fail on a dtc other than the
 # one pinned here (DTC v1.8.1), because dtc output differs across versions.
 #
 # Environment overrides (all optional):
@@ -21,6 +24,7 @@
 #                          (default: ${XDG_CACHE_HOME:-$HOME/.cache}/avocado-os/recomputer-mini-j5012-dtb)
 #   J5012_DTB_WORK_PARENT  directory the scratch dir is created in (default: ${TMPDIR:-/tmp})
 #   COMMITTED_DTB          DTB path to write, or to compare against in --verify
+#   SHIPPED_DCB            HDMI overlay path to write, or to compare against in --verify
 #
 # The cpp and dtc invocation mirrors what the nvidia-kernel-oot-dtb recipe drives at
 # vendor-meta-tegra 727633deca9b72643112d1aebadafb736dad60c0 (classes-recipe/
